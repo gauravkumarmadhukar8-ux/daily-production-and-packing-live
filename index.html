@@ -26,6 +26,8 @@ th.b{background:#2e7d32;color:#fff}
 .n{text-align:right}
 tr.s{cursor:pointer}tr.s:hover{background:var(--hov)}
 html,body{overscroll-behavior-y:contain}
+.neg{display:inline-block;border:2px solid #d93025;padding:2px 6px}
+th.o{background:#7b1fa2;color:#fff}
 </style></head>
 <body>
 <div class="bar">
@@ -47,30 +49,33 @@ html,body{overscroll-behavior-y:contain}
 <div id="det"></div>
 
 <script>
-const EXEC = 'https://script.google.com/macros/s/AKfycbzckFlSCmeredDxKS5SC2o04EeGXOqzSAanvMZ7D8yJ1svhKYKiXhJNOgZs0Fd_VpRz/exec';
+const EXEC = 'https://script.google.com/macros/s/AKfycbyvNr0ziSFuaG9FZjvoVph6aljOwuvciBOwJsA9u-hzuFYEV9oAEjQHRXrvUYv6HgCR/exec';
 let D = {stock:[],prod:[],disp:[]}, sel = null, hide = false, mode = 's', asc = false;
 const $ = id => document.getElementById(id);
+const nz = s => String(s).toLowerCase().replace(/[\s-]/g,'');
 const fit = () => { const t = $('top'), r = innerHeight - t.offsetTop - 24; t.style.height = (t.classList.contains('sm') ? r * .4 : r) + 'px'; };
 onresize = fit;
 const tbl = (h, rows) => `<table><tr>${h.map(([t,c]) => `<th class="${c}">${t}</th>`).join('')}</tr>${rows.join('')}</table>`;
 const ts = s => { const [a,b,c] = String(s).split('-'); return +new Date(2000 + +c, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(b) / 3, +a); };
 const rowsOf = (arr, apl, q = '') => arr
-  .filter(r => (!apl || r[1] === apl) && r[1].toLowerCase().includes(q) && (!$('dt').value || ts(r[0]) === +new Date($('dt').value + 'T00:00')))
+  .filter(r => (!apl || r[1] === apl) && nz(r[1]).includes(q) && (!$('dt').value || ts(r[0]) === +new Date($('dt').value + 'T00:00')))
   .sort((a, b) => (ts(a[0]) - ts(b[0])) * (asc ? 1 : -1));
 const tr = r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="n">${r[2]}</td></tr>`;
+const get = () => window.google && google.script && google.script.run
+  ? new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no).getData())
+  : fetch(EXEC + '?data=1').then(r => r.json());
 
 function load() {
   $('upd').textContent = 'Updating...';
-  fetch(EXEC + '?data=1').then(r => r.json())
-    .then(d => { D = d; draw(); $('upd').textContent = 'Last updated: ' + new Date().toLocaleTimeString(); })
-    .catch(e => $('upd').textContent = 'Error: ' + e.message);
+  get().then(d => { D = d; draw(); $('upd').textContent = 'Last updated: ' + new Date().toLocaleTimeString(); })
+       .catch(e => $('upd').textContent = 'Error: ' + e.message);
 }
 
 function setMode(m) { mode = m; hide = false; draw(); }
 function pick(a) { hide = false; sel = sel === a ? null : a; draw(); }
 
 function draw() {
-  const q = $('q').value.trim().toLowerCase();
+  const q = nz($('q').value);
   ['s','p','d'].forEach(m => $('b' + m).className = m === mode ? '' : 'off');
   $('so').textContent = asc ? 'Old → New' : 'New → Old';
   $('top').style.display = mode === 's' ? '' : 'none';
@@ -81,10 +86,10 @@ function draw() {
     return;
   }
 
-  const list = D.stock.filter(s => s.apl.toLowerCase().includes(q));
+  const list = D.stock.filter(s => nz(s.apl).includes(q));
   const one = hide ? null : (sel && list.find(s => s.apl === sel) ? sel : (list.length === 1 ? list[0].apl : null));
-  const rows = list.map(s => `<tr class="s" onclick="pick('${s.apl.replace(/'/g,"\\'")}')"><td>${s.apl}</td><td class="n">${s.prod}</td><td class="n">${s.disp}</td><td class="n"><b>${s.prod - s.disp}</b></td></tr>`);
-  $('sum').innerHTML = tbl([['APL','a'],['Production','n p'],['Dispatch','n d'],['Balance','n b']], rows);
+  const rows = list.map(s => { const b = s.open + s.prod - s.disp; return `<tr class="s" onclick="pick('${s.apl.replace(/'/g,"\\'")}')"><td>${s.apl}</td><td class="n">${s.open}</td><td class="n">${s.prod}</td><td class="n">${s.disp}</td><td class="n"><b class="${b<0?'neg':''}">${b}</b></td></tr>`; });
+  $('sum').innerHTML = tbl([['APL','a'],['Opening','n o'],['Production','n p'],['Dispatch','n d'],['Balance','n b']], rows);
   $('top').classList.toggle('sm', !!one);
   fit();
   $('det').innerHTML = one ? `<div class="hh"><h3>${one}</h3><button class="x" onclick="sel=null;hide=true;draw()">&times; Close</button></div><div class="hist">
